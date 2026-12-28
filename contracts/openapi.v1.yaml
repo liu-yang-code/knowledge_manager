@@ -1,0 +1,5965 @@
+openapi: 3.1.1
+info:
+  title: knowledge_manager HTTP API
+  version: 1.0.0
+  description: V1 HTTP contract for PRD v1.3. Protected routes require access JWT, function authorization and
+    resource authorization where applicable.
+servers:
+- url: /
+tags:
+- name: Auth
+- name: Organization
+- name: Knowledge
+- name: Ingest
+- name: Retrieval
+- name: Chat
+- name: FAQ
+- name: Gaps
+- name: Analytics
+- name: Graph
+- name: Agent
+- name: Automation
+- name: Settings
+- name: Health
+security:
+- BearerAuth: []
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Create a login session
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+        description: Must equal configured external Web origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Set-Cookie:
+              schema:
+                type: string
+              description: km_refresh with HttpOnly, Secure, SameSite=Lax and Path=/api/v1/auth. Max-Age=0 on
+                logout.
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSession'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refreshSession
+      summary: Rotate refresh and access credentials
+      security:
+      - RefreshCookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+        description: Must equal configured external Web origin.
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Set-Cookie:
+              schema:
+                type: string
+              description: km_refresh with HttpOnly, Secure, SameSite=Lax and Path=/api/v1/auth. Max-Age=0 on
+                logout.
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSession'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: Revoke the current session
+      description: Revokes this session. Clients clear local credentials even when the server reports an expired
+        session.
+      security:
+      - RefreshCookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+        description: Must equal configured external Web origin.
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Set-Cookie:
+              schema:
+                type: string
+              description: km_refresh with HttpOnly, Secure, SameSite=Lax and Path=/api/v1/auth. Max-Age=0 on
+                logout.
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Auth
+      operationId: getCurrentUser
+      summary: Get identity and effective permissions
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /health/live:
+    get:
+      tags:
+      - Health
+      operationId: getLiveness
+      summary: Check process liveness
+      security: []
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /health/ready:
+    get:
+      tags:
+      - Health
+      operationId: getReadiness
+      summary: Check process readiness
+      security: []
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/departments:
+    get:
+      tags:
+      - Organization
+      operationId: listDepartments
+      summary: List departments
+      x-permission: organization.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Organization
+      operationId: createDepartment
+      summary: Create Department
+      x-permission: organization.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentInput'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/departments/{department_id}:
+    get:
+      tags:
+      - Organization
+      operationId: getDepartment
+      summary: Read Department
+      x-permission: organization.manage
+      parameters:
+      - name: department_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Organization
+      operationId: updateDepartment
+      summary: Update Department
+      x-permission: organization.manage
+      parameters:
+      - name: department_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Organization
+      operationId: deleteDepartment
+      summary: Delete Department
+      x-permission: organization.manage
+      parameters:
+      - name: department_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/roles:
+    get:
+      tags:
+      - Organization
+      operationId: listRoles
+      summary: List roles
+      x-permission: organization.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolePage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Organization
+      operationId: createRole
+      summary: Create Role
+      x-permission: organization.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/roles/{role_id}:
+    get:
+      tags:
+      - Organization
+      operationId: getRole
+      summary: Read Role
+      x-permission: organization.manage
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Organization
+      operationId: updateRole
+      summary: Update Role
+      x-permission: organization.manage
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Organization
+      operationId: deleteRole
+      summary: Delete Role
+      x-permission: organization.manage
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/users:
+    get:
+      tags:
+      - Organization
+      operationId: listManagedUsers
+      summary: List users
+      x-permission: organization.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUserPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Organization
+      operationId: createManagedUser
+      summary: Create ManagedUser
+      x-permission: organization.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUser'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/users/{user_id}:
+    get:
+      tags:
+      - Organization
+      operationId: getManagedUser
+      summary: Read ManagedUser
+      x-permission: organization.manage
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Organization
+      operationId: updateManagedUser
+      summary: Update ManagedUser
+      x-permission: organization.manage
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUser'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Organization
+      operationId: deleteManagedUser
+      summary: Delete ManagedUser
+      x-permission: organization.manage
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/users/{user_id}/reset-password:
+    post:
+      tags:
+      - Organization
+      operationId: resetUserPassword
+      summary: Reset user credentials and revoke active sessions
+      x-permission: organization.manage
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPassword'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/permissions:
+    get:
+      tags:
+      - Organization
+      operationId: listFunctionPermissions
+      summary: List assignable function permissions
+      x-permission: organization.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunctionPermissionPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-bases:
+    get:
+      tags:
+      - Knowledge
+      operationId: listKnowledgeBases
+      summary: List readable or manageable knowledge bases
+      x-permission: knowledge.read
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - readable
+          - manage
+          default: readable
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBasePage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Knowledge
+      operationId: createKnowledgeBase
+      summary: Create knowledge base
+      x-permission: knowledge.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseInput'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-bases/{knowledge_base_id}:
+    get:
+      tags:
+      - Knowledge
+      operationId: getKnowledgeBase
+      summary: Read knowledge base
+      x-permission: knowledge.read
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Knowledge
+      operationId: updateKnowledgeBase
+      summary: Update knowledge base
+      x-permission: knowledge.manage
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Knowledge
+      operationId: deleteKnowledgeBase
+      summary: Delete empty knowledge base
+      x-permission: knowledge.manage
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-bases/{knowledge_base_id}/categories:
+    get:
+      tags:
+      - Knowledge
+      operationId: listCategories
+      summary: List categories
+      x-permission: knowledge.read
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Knowledge
+      operationId: createCategory
+      summary: Create category
+      x-permission: knowledge.manage
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-bases/{knowledge_base_id}/categories/{category_id}:
+    patch:
+      tags:
+      - Knowledge
+      operationId: updateCategory
+      summary: Update category
+      x-permission: knowledge.manage
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: category_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Knowledge
+      operationId: deleteCategory
+      summary: Delete unused category
+      x-permission: knowledge.manage
+      parameters:
+      - name: knowledge_base_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: category_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/imports:
+    post:
+      tags:
+      - Ingest
+      operationId: createImport
+      summary: Submit multipart document import
+      description: The files and metadata.items arrays have the same length and matching order. Per-file limit
+        is 50 MB; at most 50 files per request and 200 pages per PDF.
+      x-permission: knowledge.manage
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportInput'
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/documents/imports/{batch_id}:
+    get:
+      tags:
+      - Ingest
+      operationId: getImport
+      summary: Read batch and file statuses
+      x-permission: knowledge.manage
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/documents/import-jobs/{job_id}:
+    get:
+      tags:
+      - Ingest
+      operationId: getImportJob
+      summary: Read a single import job
+      x-permission: knowledge.manage
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/documents/import-jobs/{job_id}/retry:
+    post:
+      tags:
+      - Ingest
+      operationId: retryImport
+      summary: Retry failed import
+      x-permission: knowledge.manage
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents:
+    get:
+      tags:
+      - Knowledge
+      operationId: listDocuments
+      summary: List authorized or manageable documents
+      x-permission: knowledge.read
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: knowledge_base_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: category_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: enabled
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - readable
+          - manage
+          default: readable
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Knowledge
+      operationId: createTextDocument
+      summary: Create a text document and queue indexing
+      x-permission: knowledge.manage
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualDocumentInput'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/{document_id}:
+    get:
+      tags:
+      - Knowledge
+      operationId: getDocument
+      summary: Read document metadata
+      x-permission: knowledge.read
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Knowledge
+      operationId: updateDocument
+      summary: Update document metadata or enable state
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Knowledge
+      operationId: deleteDocument
+      summary: Make document inaccessible and schedule cleanup
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/{document_id}/replacements:
+    post:
+      tags:
+      - Ingest
+      operationId: replaceDocument
+      summary: Submit a replacement file generation
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplacementInput'
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/{document_id}/permissions:
+    get:
+      tags:
+      - Knowledge
+      operationId: getDocumentAcl
+      summary: Read document grants
+      x-permission: knowledge.permissions.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentAcl'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    put:
+      tags:
+      - Knowledge
+      operationId: putDocumentAcl
+      summary: Replace all document grants
+      x-permission: knowledge.permissions.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDocumentAcl'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentAcl'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/{document_id}/assets/{asset_id}/content:
+    get:
+      tags:
+      - Knowledge
+      operationId: downloadDocumentAsset
+      summary: Download an authorized active asset
+      x-permission: knowledge.read
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/documents/{document_id}/chunks:
+    get:
+      tags:
+      - Knowledge
+      operationId: listChunks
+      summary: List authorized active chunks
+      x-permission: knowledge.read
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChunkPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Knowledge
+      operationId: createChunk
+      summary: Append chunk in a new generation
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChunkWrite'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/documents/{document_id}/chunks/{chunk_id}:
+    get:
+      tags:
+      - Knowledge
+      operationId: getChunk
+      summary: Read an authorized active chunk
+      x-permission: knowledge.read
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chunk'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Knowledge
+      operationId: updateChunk
+      summary: Update chunk in a new generation
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChunkWrite'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Knowledge
+      operationId: deleteChunk
+      summary: Remove chunk in a new generation
+      x-permission: knowledge.manage
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_generation
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/search:
+    post:
+      tags:
+      - Retrieval
+      operationId: search
+      summary: Find authorized document evidence
+      description: Selected unauthorized knowledge base IDs are excluded. If none survive, return an empty result
+        instead of broadening the scope.
+      x-permission: knowledge.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchInput'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/conversations:
+    get:
+      tags:
+      - Chat
+      operationId: listConversations
+      summary: List own conversations
+      x-permission: chat.use
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Chat
+      operationId: createConversation
+      summary: Create personal conversation
+      x-permission: chat.use
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreate'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/conversations/{conversation_id}:
+    get:
+      tags:
+      - Chat
+      operationId: getConversation
+      summary: Read own conversation metadata
+      x-permission: chat.use
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Chat
+      operationId: updateConversation
+      summary: Rename own conversation
+      x-permission: chat.use
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Chat
+      operationId: deleteConversation
+      summary: Delete own conversation
+      x-permission: chat.use
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/conversations/{conversation_id}/messages:
+    get:
+      tags:
+      - Chat
+      operationId: listConversationMessages
+      summary: List authorized messages and citations
+      x-permission: chat.use
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/chat/stream:
+    post:
+      tags:
+      - Chat
+      operationId: streamAnswer
+      summary: Start or retrieve a text answer stream
+      x-permission: chat.use
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskInput'
+      responses:
+        '200':
+          description: Server-sent events. The data payload is defined by sse.v1.schema.json.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Accel-Buffering:
+              schema:
+                type: string
+                const: 'no'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: 'event: start
+
+                id: 1
+
+                data: {"event":"start","qa_id":"1ef79bac-f6c5-42ba-84a3-62951dd0cb8c","seq":1,"attempt":1,"conversation_id":"c94da0ed-706a-43e3-84c9-5426bb79dec2","reset":false}
+
+
+                '
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-event-schema: sse.v1.schema.json
+  /api/v1/chat/image-stream:
+    post:
+      tags:
+      - Chat
+      operationId: streamImageAnswer
+      summary: Start or retrieve an image-question answer stream
+      x-permission: chat.use
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageAskInput'
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        '200':
+          description: Server-sent events. The data payload is defined by sse.v1.schema.json.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Accel-Buffering:
+              schema:
+                type: string
+                const: 'no'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: 'event: start
+
+                id: 1
+
+                data: {"event":"start","qa_id":"1ef79bac-f6c5-42ba-84a3-62951dd0cb8c","seq":1,"attempt":1,"conversation_id":"c94da0ed-706a-43e3-84c9-5426bb79dec2","reset":false}
+
+
+                '
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-event-schema: sse.v1.schema.json
+  /api/v1/chat/runs/{qa_id}:
+    get:
+      tags:
+      - Chat
+      operationId: getQuestionStatus
+      summary: Read own question status and saved answer
+      x-permission: chat.use
+      parameters:
+      - name: qa_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionStatus'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/faq-candidates:
+    get:
+      tags:
+      - FAQ
+      operationId: listFaqCandidates
+      summary: List candidate questions and review status
+      x-permission: faq.review
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - published
+          - rejected
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqCandidatePage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/faq-candidates/mine:
+    post:
+      tags:
+      - FAQ
+      operationId: mineFaq
+      summary: Queue candidate mining
+      x-permission: faq.review
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedJob'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/faq-candidates/{candidate_id}/review:
+    post:
+      tags:
+      - FAQ
+      operationId: reviewFaq
+      summary: Publish or reject a candidate
+      x-permission: faq.review
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaqReview'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqCandidate'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/faqs:
+    get:
+      tags:
+      - FAQ
+      operationId: listFaqs
+      summary: Search published or offline FAQ
+      x-permission: faq.review
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 160
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - published
+          - offline
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqEntryPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/faqs/{faq_id}:
+    get:
+      tags:
+      - FAQ
+      operationId: getFaq
+      summary: Read manageable FAQ
+      x-permission: faq.review
+      parameters:
+      - name: faq_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqEntry'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - FAQ
+      operationId: updateFaq
+      summary: Revise FAQ publication and invalidate cache
+      x-permission: faq.review
+      parameters:
+      - name: faq_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaqUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqEntry'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-gaps:
+    get:
+      tags:
+      - Gaps
+      operationId: listKnowledgeGaps
+      summary: List sanitized knowledge gaps
+      x-permission: gaps.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeGapPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-gaps/{gap_id}:
+    get:
+      tags:
+      - Gaps
+      operationId: getKnowledgeGap
+      summary: Read a sanitized knowledge gap
+      x-permission: gaps.manage
+      parameters:
+      - name: gap_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeGap'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/knowledge-gaps/{gap_id}/tasks:
+    post:
+      tags:
+      - Gaps
+      operationId: createKnowledgeTask
+      summary: Create or retrieve active supplement task
+      x-permission: gaps.manage
+      parameters:
+      - name: gap_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTask'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-tasks:
+    get:
+      tags:
+      - Gaps
+      operationId: listKnowledgeTasks
+      summary: List supplement tasks
+      x-permission: gaps.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - completed
+          - cancelled
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTaskPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/knowledge-tasks/{task_id}:
+    patch:
+      tags:
+      - Gaps
+      operationId: updateKnowledgeTask
+      summary: Update supplement task progress and sources
+      x-permission: gaps.manage
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeTaskUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTask'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/dashboards/overview:
+    get:
+      tags:
+      - Analytics
+      operationId: getDashboard
+      summary: Read aggregate metrics
+      x-permission: analytics.read
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/audit:
+    get:
+      tags:
+      - Analytics
+      operationId: listAuditMetadata
+      summary: List audit metadata without prompt text
+      x-permission: audit.read
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 160
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditMetadataPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/audit/{audit_id}:
+    get:
+      tags:
+      - Analytics
+      operationId: getAuditMetadata
+      summary: Read audit event metadata
+      x-permission: audit.read
+      parameters:
+      - name: audit_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditMetadata'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/audit/me/qa/{qa_id}:
+    get:
+      tags:
+      - Analytics
+      operationId: getOwnerQaAudit
+      summary: Read own question and authorized citation details
+      x-permission: chat.use
+      parameters:
+      - name: qa_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerQaAudit'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/graph/search:
+    post:
+      tags:
+      - Graph
+      operationId: searchGraph
+      summary: Find entity relations with authorized evidence
+      x-permission: knowledge.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchInput'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphSearchResult'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/models:
+    get:
+      tags:
+      - Settings
+      operationId: listModels
+      summary: List enabled user model choices
+      x-permission: chat.use
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModelOption'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/v1/settings/models:
+    get:
+      tags:
+      - Settings
+      operationId: listModelConfigurations
+      summary: List model configuration metadata
+      x-permission: settings.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelConfigurationPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/settings/models/{model_id}:
+    patch:
+      tags:
+      - Settings
+      operationId: updateModelConfiguration
+      summary: Update model metadata and capabilities
+      x-permission: settings.manage
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelConfigurationUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelConfiguration'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/settings:
+    get:
+      tags:
+      - Settings
+      operationId: getSettings
+      summary: Read non-secret business settings
+      x-permission: settings.manage
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+    patch:
+      tags:
+      - Settings
+      operationId: updateSettings
+      summary: Update business settings
+      x-permission: settings.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/agent-runs:
+    get:
+      tags:
+      - Agent
+      operationId: listAgentRuns
+      summary: List runs visible to the caller
+      x-permission: agent.run
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RunState'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Agent
+      operationId: createAgentRun
+      summary: Queue Agent run
+      x-permission: agent.run
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentInput'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/agent-runs/{run_id}:
+    get:
+      tags:
+      - Agent
+      operationId: getAgentRun
+      summary: Read run projection
+      x-permission: agent.run
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/agent-runs/{run_id}/approvals:
+    get:
+      tags:
+      - Agent
+      operationId: listApprovals
+      summary: List approvals visible to an approver
+      x-permission: agent.approve
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/agent-runs/{run_id}/approvals/{approval_id}/decision:
+    post:
+      tags:
+      - Agent
+      operationId: decideApproval
+      summary: Persist an approval decision and queue reconciliation
+      x-permission: agent.approve
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: approval_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations:
+    get:
+      tags:
+      - Automation
+      operationId: listAutomations
+      summary: List manageable schedules
+      x-permission: automation.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+    post:
+      tags:
+      - Automation
+      operationId: createAutomation
+      summary: Create schedule
+      x-permission: automation.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationInput'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations/{automation_id}:
+    get:
+      tags:
+      - Automation
+      operationId: getAutomation
+      summary: Read an authorized schedule
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Automation
+      operationId: updateAutomation
+      summary: Update schedule or task
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    delete:
+      tags:
+      - Automation
+      operationId: deleteAutomation
+      summary: Remove a schedule without replaying runs
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: No content
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations/{automation_id}/pause:
+    post:
+      tags:
+      - Automation
+      operationId: pauseAutomation
+      summary: pause schedule
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionChange'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations/{automation_id}/resume:
+    post:
+      tags:
+      - Automation
+      operationId: resumeAutomation
+      summary: resume schedule
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionChange'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations/{automation_id}/runs:
+    post:
+      tags:
+      - Automation
+      operationId: runAutomationNow
+      summary: Queue a manual schedule execution
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRun'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+    get:
+      tags:
+      - Automation
+      operationId: listAutomationRuns
+      summary: List authorized execution history
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRunPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+  /api/v1/automations/{automation_id}/runs/{run_id}:
+    get:
+      tags:
+      - Automation
+      operationId: getAutomationRun
+      summary: Read execution status and authorized output
+      x-permission: automation.manage
+      parameters:
+      - name: automation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRun'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/v1/faq-candidates/jobs/{job_id}:
+    get:
+      tags:
+      - FAQ
+      operationId: getFaqMiningJob
+      summary: Read FAQ mining job status
+      x-permission: faq.review
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Correlation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobState'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: km_refresh
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[!-~]+$
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 1024
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    Error400:
+      description: Invalid HTTP request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Function permission denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Resource unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: State or request conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error413:
+      description: Upload limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error422:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: Too many requests
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Dependency not ready
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+    VersionChange:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+      required:
+      - expected_version
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+        reason:
+          type: string
+      required:
+      - reason
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              pattern: ^[A-Z][A-Z0-9_]*$
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            qa_id:
+              $ref: '#/components/schemas/Id'
+          required:
+          - code
+          - message
+        request_id:
+          type: string
+      required:
+      - error
+      - request_id
+    RestrictedMessage:
+      type: string
+      const: 部分参考资料因权限受限无法展示
+    Location:
+      type: object
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        section:
+          type: string
+        start_offset:
+          type: integer
+          minimum: 0
+        end_offset:
+          type: integer
+          minimum: 0
+    Scope:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          mode:
+            type: string
+            const: all_readable
+        required:
+        - mode
+      - type: object
+        additionalProperties: false
+        properties:
+          mode:
+            type: string
+            const: selection
+          knowledge_base_ids:
+            type: array
+            items:
+              $ref: '#/components/schemas/Id'
+            minItems: 1
+            maxItems: 50
+            uniqueItems: true
+        required:
+        - mode
+        - knowledge_base_ids
+    Actor:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        username:
+          type: string
+          minLength: 1
+          maxLength: 160
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        department_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        permission_keys:
+          type: array
+          items:
+            type: string
+      required:
+      - id
+      - username
+      - display_name
+      - department_id
+      - permission_keys
+    AccessSession:
+      type: object
+      additionalProperties: false
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+        user:
+          $ref: '#/components/schemas/Actor'
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - user
+    LoginInput:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 160
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          format: password
+          writeOnly: true
+      required:
+      - username
+      - password
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - not_ready
+      required:
+      - status
+    Department:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        parent_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - parent_id
+      - version
+    DepartmentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        parent_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+      required:
+      - name
+    DepartmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        parent_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+      required:
+      - expected_version
+    Role:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        key:
+          type: string
+          minLength: 1
+          maxLength: 160
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        permission_keys:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+          uniqueItems: true
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - key
+      - name
+      - permission_keys
+      - version
+    RoleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 160
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        permission_keys:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+          uniqueItems: true
+      required:
+      - key
+      - name
+      - permission_keys
+    RoleUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        permission_keys:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+          uniqueItems: true
+      required:
+      - expected_version
+    ManagedUser:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        username:
+          type: string
+          minLength: 1
+          maxLength: 160
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        department_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        enabled:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - username
+      - display_name
+      - department_id
+      - role_ids
+      - enabled
+      - version
+    CreateUser:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 160
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        password:
+          type: string
+          minLength: 8
+          maxLength: 32
+          format: password
+          writeOnly: true
+        department_id:
+          $ref: '#/components/schemas/Id'
+        role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+      required:
+      - username
+      - display_name
+      - password
+      - department_id
+      - role_ids
+    UpdateUser:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        department_id:
+          $ref: '#/components/schemas/Id'
+        role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        enabled:
+          type: boolean
+      required:
+      - expected_version
+    FunctionPermission:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 160
+        label:
+          type: string
+          minLength: 1
+          maxLength: 160
+        kind:
+          type: string
+          enum:
+          - menu
+          - button
+          - api
+      required:
+      - key
+      - label
+      - kind
+    DepartmentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Department'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    RolePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    ManagedUserPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagedUser'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    ResetPassword:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        password:
+          type: string
+          minLength: 8
+          maxLength: 32
+          format: password
+          writeOnly: true
+      required:
+      - expected_version
+      - password
+    FunctionPermissionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FunctionPermission'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    KnowledgeBase:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - description
+      - version
+    KnowledgeBaseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 2000
+      required:
+      - name
+    KnowledgeBaseUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 2000
+      required:
+      - expected_version
+    Category:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        knowledge_base_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - knowledge_base_id
+      - name
+      - version
+    CategoryInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - name
+    CategoryUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        expected_version:
+          type: integer
+          minimum: 1
+      required:
+      - name
+      - expected_version
+    KnowledgeBasePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeBase'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    CategoryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    IngestState:
+      type: string
+      enum:
+      - queued
+      - parsing
+      - chunking
+      - embedding
+      - indexing
+      - ready
+      - failed
+    IngestJob:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        document_id:
+          $ref: '#/components/schemas/Id'
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          $ref: '#/components/schemas/IngestState'
+        attempts:
+          type: integer
+          minimum: 0
+        error_code:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+          - type: 'null'
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - id
+      - document_id
+      - file_name
+      - status
+      - attempts
+      - error_code
+      - error_message
+    ImportBatch:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        knowledge_base_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngestJob'
+          maxItems: 50
+      required:
+      - id
+      - knowledge_base_id
+      - created_at
+      - items
+    ImportItemMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        relative_path:
+          type: string
+          maxLength: 512
+        category_id:
+          $ref: '#/components/schemas/Id'
+    ImportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          minItems: 1
+          maxItems: 50
+        metadata:
+          type: object
+          additionalProperties: false
+          properties:
+            knowledge_base_id:
+              $ref: '#/components/schemas/Id'
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ImportItemMetadata'
+              minItems: 1
+              maxItems: 50
+          required:
+          - knowledge_base_id
+          - items
+      required:
+      - files
+      - metadata
+    Document:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        knowledge_base_id:
+          $ref: '#/components/schemas/Id'
+        category_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        relative_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+        enabled:
+          type: boolean
+        active_generation:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        latest_ingest_status:
+          $ref: '#/components/schemas/IngestState'
+        version:
+          type: integer
+          minimum: 1
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - id
+      - knowledge_base_id
+      - category_id
+      - title
+      - relative_path
+      - enabled
+      - active_generation
+      - latest_ingest_status
+      - version
+      - updated_at
+    DocumentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        category_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        enabled:
+          type: boolean
+      required:
+      - expected_version
+    DocumentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    ManualDocumentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        knowledge_base_id:
+          $ref: '#/components/schemas/Id'
+        category_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        content:
+          type: string
+          minLength: 1
+          maxLength: 16000
+      required:
+      - knowledge_base_id
+      - title
+      - content
+    ReplacementInput:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+        metadata:
+          type: object
+          additionalProperties: false
+          properties:
+            expected_version:
+              type: integer
+              minimum: 1
+          required:
+          - expected_version
+      required:
+      - file
+      - metadata
+    DocumentAcl:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        global:
+          type: boolean
+        department_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        user_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+      required:
+      - version
+      - global
+      - department_ids
+      - role_ids
+      - user_ids
+    UpdateDocumentAcl:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        global:
+          type: boolean
+        department_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        user_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+      required:
+      - expected_version
+      - global
+      - department_ids
+      - role_ids
+      - user_ids
+    Chunk:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        document_id:
+          $ref: '#/components/schemas/Id'
+        generation:
+          type: integer
+          minimum: 1
+        content:
+          type: string
+        locator:
+          $ref: '#/components/schemas/Location'
+        index:
+          type: integer
+          minimum: 0
+      required:
+      - id
+      - document_id
+      - generation
+      - content
+      - locator
+      - index
+    ChunkWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_generation:
+          type: integer
+          minimum: 1
+        content:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        locator:
+          $ref: '#/components/schemas/Location'
+      required:
+      - expected_generation
+      - content
+    ChunkPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Chunk'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    Citation:
+      type: object
+      additionalProperties: false
+      properties:
+        document_id:
+          $ref: '#/components/schemas/Id'
+        knowledge_base_id:
+          $ref: '#/components/schemas/Id'
+        chunk_id:
+          $ref: '#/components/schemas/Id'
+        generation:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        excerpt:
+          type: string
+        locator:
+          $ref: '#/components/schemas/Location'
+        asset_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - document_id
+      - knowledge_base_id
+      - chunk_id
+      - generation
+      - title
+      - excerpt
+      - locator
+    SearchInput:
+      type: object
+      additionalProperties: false
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        scope:
+          $ref: '#/components/schemas/Scope'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 10
+      required:
+      - query
+      - scope
+    SearchResult:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        restricted_notice:
+          $ref: '#/components/schemas/RestrictedMessage'
+        ranking:
+          type: string
+          enum:
+          - rerank
+          - rrf
+      required:
+      - items
+      - ranking
+    Conversation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - title
+      - created_at
+      - updated_at
+      - version
+    ConversationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - title
+    ConversationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        expected_version:
+          type: integer
+          minimum: 1
+      required:
+      - title
+      - expected_version
+    Message:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+        content:
+          type: string
+        model_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+      required:
+      - id
+      - role
+      - content
+      - model_id
+      - created_at
+      - citations
+    ModelUsage:
+      type: object
+      additionalProperties: false
+      properties:
+        input_tokens:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        output_tokens:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+      required:
+      - input_tokens
+      - output_tokens
+    AskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        conversation_id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        scope:
+          $ref: '#/components/schemas/Scope'
+        model_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - conversation_id
+      - question
+      - scope
+    ImageAskMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        conversation_id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        scope:
+          $ref: '#/components/schemas/Scope'
+        model_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - conversation_id
+      - scope
+    QuestionStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        conversation_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - completed
+          - failed
+        answer_mode:
+          type: string
+          enum:
+          - faq
+          - rag
+          - no_match
+          - restricted
+        answer:
+          anyOf:
+          - $ref: '#/components/schemas/Message'
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/ModelUsage'
+        restricted_notice:
+          $ref: '#/components/schemas/RestrictedMessage'
+        error_code:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+          - type: 'null'
+      required:
+      - id
+      - conversation_id
+      - status
+      - answer
+    ConversationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    MessagePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    ImageAskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        image:
+          type: string
+          format: binary
+        metadata:
+          $ref: '#/components/schemas/ImageAskMetadata'
+      required:
+      - image
+      - metadata
+    AcceptedJob:
+      type: object
+      additionalProperties: false
+      properties:
+        job_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+      required:
+      - job_id
+      - status
+    FaqCandidate:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+        suggested_answer:
+          type: string
+        frequency:
+          type: integer
+          minimum: 0
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        status:
+          type: string
+          enum:
+          - pending
+          - published
+          - rejected
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - question
+      - suggested_answer
+      - frequency
+      - confidence
+      - status
+      - sources
+      - version
+    FaqReview:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        decision:
+          type: string
+          enum:
+          - publish
+          - reject
+        question:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        source_document_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - expected_version
+      - decision
+    FaqEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+        answer:
+          type: string
+        source_document_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        status:
+          type: string
+          enum:
+          - published
+          - offline
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - question
+      - answer
+      - source_document_ids
+      - status
+      - version
+    FaqUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        question:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        source_document_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        status:
+          type: string
+          enum:
+          - published
+          - offline
+      required:
+      - expected_version
+    FaqCandidatePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaqCandidate'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    FaqEntryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaqEntry'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    KnowledgeGap:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+        department_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        frequency:
+          type: integer
+          minimum: 0
+        max_rerank_score:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        category_suggestion:
+          anyOf:
+          - type: string
+          - type: 'null'
+        first_at:
+          $ref: '#/components/schemas/Timestamp'
+        last_at:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - id
+      - question
+      - department_id
+      - frequency
+      - max_rerank_score
+      - category_suggestion
+      - first_at
+      - last_at
+    KnowledgeTask:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        gap_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - completed
+          - cancelled
+        document_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - gap_id
+      - status
+      - document_ids
+      - version
+    KnowledgeTaskUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - completed
+          - cancelled
+        document_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+      required:
+      - expected_version
+      - status
+    KnowledgeGapPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeGap'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    KnowledgeTaskPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeTask'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    CountRank:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+      required:
+      - label
+      - count
+    Dashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        timezone:
+          type: string
+          const: Asia/Shanghai
+        generated_at:
+          $ref: '#/components/schemas/Timestamp'
+        query_count:
+          type: integer
+          minimum: 0
+        active_people:
+          type: integer
+          minimum: 0
+        knowledge_units:
+          type: integer
+          minimum: 0
+        faq_hit_rate:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        coverage:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/ModelUsage'
+        latency_ms:
+          type: object
+          additionalProperties: false
+          properties:
+            avg:
+              anyOf:
+              - type: number
+                minimum: 0
+              - type: 'null'
+            p50:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            p90:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            p95:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            p99:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+          required:
+          - avg
+          - p50
+          - p90
+          - p95
+          - p99
+        frequent_questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountRank'
+        frequent_citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountRank'
+        token_trend:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              day:
+                type: string
+                format: date
+              input_tokens:
+                type: integer
+                minimum: 0
+              output_tokens:
+                type: integer
+                minimum: 0
+            required:
+            - day
+            - input_tokens
+            - output_tokens
+        latency_distribution:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              upper_ms:
+                anyOf:
+                - type: integer
+                  minimum: 0
+                - type: 'null'
+              count:
+                type: integer
+                minimum: 0
+            required:
+            - upper_ms
+            - count
+      required:
+      - from
+      - to
+      - timezone
+      - generated_at
+      - query_count
+      - active_people
+      - knowledge_units
+      - faq_hit_rate
+      - coverage
+      - usage
+      - latency_ms
+      - frequent_questions
+      - frequent_citations
+      - token_trend
+      - latency_distribution
+    AuditMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        qa_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        actor_id:
+          $ref: '#/components/schemas/Id'
+        action:
+          type: string
+        occurred_at:
+          $ref: '#/components/schemas/Timestamp'
+        outcome:
+          type: string
+        latency_ms:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/ModelUsage'
+        authorized_count:
+          type: integer
+          minimum: 0
+      required:
+      - id
+      - actor_id
+      - action
+      - occurred_at
+      - outcome
+    OwnerQaAudit:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        qa_id:
+          $ref: '#/components/schemas/Id'
+        conversation_id:
+          $ref: '#/components/schemas/Id'
+        question:
+          type: string
+        occurred_at:
+          $ref: '#/components/schemas/Timestamp'
+        latency_ms:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/ModelUsage'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+      required:
+      - id
+      - qa_id
+      - conversation_id
+      - question
+      - occurred_at
+      - latency_ms
+      - usage
+      - citations
+    AuditMetadataPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditMetadata'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    GraphSearchResult:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              subject:
+                type: string
+                minLength: 1
+                maxLength: 160
+              predicate:
+                type: string
+                minLength: 1
+                maxLength: 160
+              object:
+                type: string
+                minLength: 1
+                maxLength: 160
+              sources:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Citation'
+                minItems: 1
+            required:
+            - subject
+            - predicate
+            - object
+            - sources
+        restricted_notice:
+          $ref: '#/components/schemas/RestrictedMessage'
+      required:
+      - items
+    ModelOption:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        provider:
+          type: string
+          enum:
+          - qwen
+          - deepseek
+        agent_enabled:
+          type: boolean
+        is_default:
+          type: boolean
+      required:
+      - id
+      - name
+      - provider
+      - agent_enabled
+      - is_default
+    ModelConfiguration:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        provider:
+          type: string
+          enum:
+          - qwen
+          - deepseek
+        model_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        base_url:
+          type: string
+          format: uri
+        enabled:
+          type: boolean
+        agent_enabled:
+          type: boolean
+        is_default:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - provider
+      - model_name
+      - base_url
+      - enabled
+      - agent_enabled
+      - is_default
+      - version
+    ModelConfigurationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        model_name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        base_url:
+          type: string
+          format: uri
+        enabled:
+          type: boolean
+        agent_enabled:
+          type: boolean
+        is_default:
+          type: boolean
+      required:
+      - expected_version
+    ModelConfigurationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelConfiguration'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    Settings:
+      type: object
+      additionalProperties: false
+      properties:
+        faq_cache_enabled:
+          type: boolean
+        faq_window_days:
+          type: integer
+          minimum: 1
+          maximum: 90
+        faq_min_frequency:
+          type: integer
+          minimum: 1
+        faq_cluster_similarity:
+          type: number
+          minimum: 0
+          maximum: 1
+        faq_match_similarity:
+          type: number
+          minimum: 0
+          maximum: 1
+        gap_rerank_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - faq_cache_enabled
+      - faq_window_days
+      - faq_min_frequency
+      - faq_cluster_similarity
+      - faq_match_similarity
+      - gap_rerank_threshold
+      - version
+    SettingsUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        faq_cache_enabled:
+          type: boolean
+        faq_window_days:
+          type: integer
+          minimum: 1
+          maximum: 90
+        faq_min_frequency:
+          type: integer
+          minimum: 1
+        faq_cluster_similarity:
+          type: number
+          minimum: 0
+          maximum: 1
+        faq_match_similarity:
+          type: number
+          minimum: 0
+          maximum: 1
+        gap_rerank_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+      required:
+      - expected_version
+    RunState:
+      type: string
+      enum:
+      - queued
+      - running
+      - waiting_approval
+      - completed
+      - failed
+      - cancelled
+    ApprovalState:
+      type: string
+      enum:
+      - pending
+      - approved
+      - rejected
+      - expired
+    AgentRun:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/RunState'
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        model_id:
+          $ref: '#/components/schemas/Id'
+        result:
+          anyOf:
+          - type: string
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/ModelUsage'
+        error_code:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+          - type: 'null'
+        needs_reconciliation:
+          type: boolean
+      required:
+      - id
+      - status
+      - version
+      - created_at
+      - updated_at
+      - needs_reconciliation
+    AgentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        model_id:
+          $ref: '#/components/schemas/Id'
+        scope:
+          $ref: '#/components/schemas/Scope'
+        conversation_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - prompt
+      - scope
+    Approval:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        run_id:
+          $ref: '#/components/schemas/Id'
+        operation:
+          type: string
+          minLength: 1
+          maxLength: 160
+        risk:
+          type: string
+          enum:
+          - write
+          - destructive
+        target_summary:
+          type: string
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        status:
+          $ref: '#/components/schemas/ApprovalState'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - run_id
+      - operation
+      - risk
+      - target_summary
+      - expires_at
+      - status
+      - version
+    ApprovalDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+        expected_version:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - decision
+      - expected_version
+    AgentRunPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRun'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    ApprovalPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Approval'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    AutomationSchedule:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            const: once
+          run_at:
+            $ref: '#/components/schemas/Timestamp'
+        required:
+        - type
+        - run_at
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            const: cron
+          expression:
+            type: string
+            minLength: 1
+            maxLength: 100
+          timezone:
+            type: string
+            const: Asia/Shanghai
+        required:
+        - type
+        - expression
+        - timezone
+    AutomationTask:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            const: chat
+          question:
+            type: string
+            minLength: 1
+            maxLength: 16000
+          scope:
+            $ref: '#/components/schemas/Scope'
+          model_id:
+            $ref: '#/components/schemas/Id'
+        required:
+        - type
+        - question
+        - scope
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            const: agent
+          prompt:
+            type: string
+            minLength: 1
+            maxLength: 16000
+          scope:
+            $ref: '#/components/schemas/Scope'
+          model_id:
+            $ref: '#/components/schemas/Id'
+        required:
+        - type
+        - prompt
+        - scope
+    Automation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        creator_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        schedule:
+          $ref: '#/components/schemas/AutomationSchedule'
+        task:
+          $ref: '#/components/schemas/AutomationTask'
+        state:
+          type: string
+          enum:
+          - enabled
+          - paused
+          - completed
+        next_run_at:
+          anyOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - creator_id
+      - name
+      - schedule
+      - task
+      - state
+      - next_run_at
+      - version
+    AutomationInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        schedule:
+          $ref: '#/components/schemas/AutomationSchedule'
+        task:
+          $ref: '#/components/schemas/AutomationTask'
+      required:
+      - name
+      - schedule
+      - task
+    AutomationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        schedule:
+          $ref: '#/components/schemas/AutomationSchedule'
+        task:
+          $ref: '#/components/schemas/AutomationTask'
+      required:
+      - expected_version
+    AutomationRun:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        automation_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/RunState'
+        scheduled_at:
+          anyOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        qa_id:
+          $ref: '#/components/schemas/Id'
+        agent_run_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        result:
+          anyOf:
+          - type: string
+          - type: 'null'
+        error_code:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - automation_id
+      - status
+      - scheduled_at
+      - created_at
+      - version
+    AutomationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Automation'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    AutomationRunPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationRun'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    JobState:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - completed
+          - failed
+        error_code:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+          - type: 'null'
+      required:
+      - id
+      - status
+      - error_code

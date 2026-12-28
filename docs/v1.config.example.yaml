@@ -1,0 +1,164 @@
+# WeKnora 仿制平台 V1 初始默认配置
+# 日期：2026-12-28
+# 说明：非敏感业务默认值；密码、API Key、目录等环境相关配置放 .env。
+# 标为“初始默认”的数值用于 V1 验收，测试后可通过变更记录调整。
+
+app:
+  version: v1
+  timezone: Asia/Shanghai
+  active_user_window_days: 30
+  limits:
+    active_users: 200
+    knowledge_units: 20000
+    raw_storage_gb: 100
+    concurrent_qa: 10
+  retention:
+    conversations_days: 90
+    qa_audit_days: 90
+    operation_audit_days: 90
+    dashboard_default_days: 30
+
+auth:
+  password:
+    min_length: 8
+    max_length: 32
+    require_letter: true
+    require_digit: true
+    require_special: false
+  access_token_ttl_seconds: 86400       # 24 小时，参考 WeKnora
+  refresh_token_ttl_seconds: 604800     # 7 天，参考 WeKnora
+  rotate_refresh_token: true
+  revoke_on_logout_or_disable: true
+  allow_self_registration: false
+  api_key_auth_enabled: false           # V1 不开放程序化 API Key
+
+upload:
+  max_file_mb: 50
+  max_files_per_batch: 50
+  max_pdf_pages: 200
+  image_types: [jpg, jpeg, png]
+  parse_retry_count: 1
+  document_timeout_seconds: 7200        # 整份文档 2 小时
+  ocr_request_timeout_seconds: 120
+  chunk_size_chars: 512                 # WeKnora 分块默认 512 字符
+  chunk_overlap_chars: 80               # WeKnora 分块默认重叠 80 字符
+  ocr:
+    primary: aliyun_bailian_qwen_ocr
+    model: qwen3.5-ocr
+  vl:
+    primary: aliyun_bailian_qwen_vl
+    model: qwen3-vl-plus
+
+embedding:
+  provider: local_bge_m3
+  model: BAAI/bge-m3
+  dimensions: 1024
+  device: cuda:0
+  fp16: true
+  # 模型路径来自 BGE_M3_PATH
+
+retrieval:
+  vector_top_k: 30                     # WeKnora config.yaml: embedding_top_k
+  keyword_top_k: 30
+  vector_threshold: 0.2                # WeKnora config.yaml
+  keyword_threshold: 0.3               # WeKnora config.yaml
+  rrf_k: 60                            # WeKnora 默认
+  rrf_vector_weight: 0.7               # WeKnora 默认
+  rrf_keyword_weight: 0.3              # WeKnora 默认
+  rerank_top_k: 10
+  rerank_threshold: 0.3                # WeKnora config.yaml
+  rerank_max_candidates: 60
+  rerank_timeout_seconds: 30
+  rerank_on_failure: fallback_rrf_order
+  rerank:
+    provider: dashscope_text_rerank
+    model: qwen3.7-text-rerank
+    # 地址与密钥来自 RERANK_BASE_URL / RERANK_API_KEY
+
+chat:
+  providers: [qwen, deepseek]           # RAG 对话只允许这两家
+  default_provider: qwen
+  allow_user_switch: true
+  qwen_model: qwen-plus                 # 可按账号实际可用模型调整
+  deepseek_model: deepseek-v4-pro       # 可按账号实际可用模型调整
+  local_qwen_enabled: false             # V1 仅预留接口
+  history_max_rounds: 5                 # WeKnora conversation.max_rounds
+  history_max_tokens: 8000
+  max_output_tokens: 4096
+  temperature: 0.7
+  connect_timeout_seconds: 10
+  stream_idle_timeout_seconds: 120      # WeKnora 默认停顿超时
+  request_timeout_seconds: 300
+  max_retries_same_model: 1
+  retry_backoff_seconds: 2
+  fallback_to_other_provider: false
+
+agent:
+  runtime: langgraph                    # LangGraph StateGraph；不另写 ReAct 调度器
+  model_adapter: langchain              # LangChain ChatModel / Tool / streaming
+  checkpointer: postgres                # langgraph-checkpoint-postgres，thread_id=agent_run.id
+  max_iterations: 10                    # WeKnora 默认
+  max_iterations_hard_cap: 100          # WeKnora 服务层上限
+  max_context_tokens: 200000            # WeKnora DefaultMaxContextTokens
+  keep_recent_tokens: 20000             # WeKnora 压缩保留最近预算
+  run_token_budget: 200000              # 初始默认
+  max_output_tokens_per_turn: 4096
+  tool_timeout_seconds: 60              # WeKnora 内置工具默认
+  tool_output_max_chars: 24000          # WeKnora 默认工具输出上限
+  repeat_same_call_hint_rounds: 3
+  repeat_same_call_stop_rounds: 6
+  approval_ttl_hours: 24
+  approvals_required_risk: [write, destructive]
+
+faq:
+  window_days: 30                       # 初始默认，非 WeKnora 数值
+  min_cluster_frequency: 5
+  cluster_similarity: 0.85              # BGE-M3 问句向量余弦
+  cache_enabled: true
+  cache_ttl_seconds: 86400              # 24 小时
+  cache_max_entries: 10000
+  match_top_k: 3
+  match_similarity: 0.90                # 语义匹配阈值
+  matching: normalized_exact_then_bge_m3
+
+knowledge_gap:
+  min_rerank_score: 0.3                 # 鉴权后最高 Rerank 分低于此值视为缺口
+  cluster_similarity: 0.85
+
+automation:
+  min_interval_minutes: 5
+  timezone: Asia/Shanghai
+  missed_run_policy: skip
+  overlap_policy: skip
+  run_timeout_seconds: 1800
+  max_timeout_seconds: 14400
+  approval_wait_hours: 24
+  max_tasks_per_workspace: 100
+  max_concurrent_per_process: 4
+  run_history_limit: 200
+  failures_before_autopause: 3
+  notification_channels: [in_app]
+  creator_roles: [system_admin]
+
+availability:
+  monthly_target: 0.995
+  timezone: Asia/Shanghai
+  planned_maintenance_excluded: true
+
+backup:
+  enabled: true
+  daily_at: "02:00"                     # Asia/Shanghai
+  keep_days: 7
+  rpo_hours: 24
+  rto_hours: 4
+
+statistics:
+  timezone: Asia/Shanghai
+  high_frequency_questions_top_n: 10
+  hot_knowledge_top_n: 10
+  latency_percentiles: [50, 90, 95, 99]
+
+# 需测试集校准：
+#   FAQ 的 window_days / min_cluster_frequency / cluster_similarity /
+#   match_similarity / cache_ttl_seconds，以及 knowledge_gap.min_rerank_score、
+#   retrieval 阈值和 RRF 权重。测试后用变更记录更新。

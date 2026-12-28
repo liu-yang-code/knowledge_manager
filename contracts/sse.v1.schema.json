@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "knowledge_manager V1 SSE event payload",
+  "description": "JSON document inside each data field. Event name matches event line and seq matches id line. Sequence numbers increase across attempts.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "start"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "reset": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "conversation_id",
+        "reset"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "delta"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "text"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "citation"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "$ref": "#/$defs/Citation"
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "source"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "restricted"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message": {
+          "$ref": "#/$defs/RestrictedMessage"
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "message"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "error"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "code",
+        "message",
+        "retryable"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "done"
+        },
+        "qa_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "answer_mode": {
+          "type": "string",
+          "enum": [
+            "faq",
+            "rag",
+            "no_match",
+            "restricted"
+          ]
+        },
+        "message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "suggested_questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "usage": {
+          "$ref": "#/$defs/ModelUsage"
+        }
+      },
+      "required": [
+        "event",
+        "qa_id",
+        "seq",
+        "attempt",
+        "answer_mode",
+        "suggested_questions",
+        "usage"
+      ],
+      "if": {
+        "properties": {
+          "answer_mode": {
+            "enum": [
+              "faq",
+              "rag"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "message_id"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "Location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "section": {
+          "type": "string"
+        },
+        "start_offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "knowledge_base_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "chunk_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/Location"
+        },
+        "asset_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "document_id",
+        "knowledge_base_id",
+        "chunk_id",
+        "generation",
+        "title",
+        "excerpt",
+        "locator"
+      ]
+    },
+    "RestrictedMessage": {
+      "type": "string",
+      "const": "部分参考资料因权限受限无法展示"
+    },
+    "ModelUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens"
+      ]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+"""Analytics, metadata-only audit, model configurations, runtime settings, and retention sweeps."""
+
+from knowledge_manager.analytics.service import (
+    ModelConfigInfo,
+    RuntimeThresholdSettings,
+    aggregate_analytics_buckets,
+    get_audit_metadata,
+    get_dashboard_overview,
+    get_deidentified_high_freq_questions,
+    get_owner_qa_audit,
+    get_runtime_settings,
+    list_audit_metadata,
+    list_available_models,
+    list_model_configurations,
+    record_operation_audit,
+    record_qa_outcome,
+    resolve_model_spec,
+    sweep_expired_records,
+    update_model_configuration,
+    update_runtime_settings,
+)
+
+__all__ = [
+    "ModelConfigInfo",
+    "RuntimeThresholdSettings",
+    "aggregate_analytics_buckets",
+    "get_audit_metadata",
+    "get_dashboard_overview",
+    "get_deidentified_high_freq_questions",
+    "get_owner_qa_audit",
+    "get_runtime_settings",
+    "list_audit_metadata",
+    "list_available_models",
+    "list_model_configurations",
+    "record_operation_audit",
+    "record_qa_outcome",
+    "resolve_model_spec",
+    "sweep_expired_records",
+    "update_model_configuration",
+    "update_runtime_settings",
+]
